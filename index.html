@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>snowrite</title>
+<meta name="description" content="古いパソコンの画面に、別の世界線から一文字ずつメッセージが流れてくるレトロ端末演出。">
+<!-- ファビコン（タブのアイコン）。SVG を読めないブラウザは PNG、iPhone のホーム画面は apple-touch-icon を使う -->
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#14161a">
+<link rel="canonical" href="https://cia-rana.github.io/snowrite/">
+<!-- SNS に貼ったときのカード。og:url と og:image は、公開しているアドレスをそのまま書く必要がある
+     （相対パスでは読まれない）。リポジトリ名やユーザー名が違う場合は、この2行を書き換える -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="snowrite">
+<meta property="og:title" content="snowrite">
+<meta property="og:description" content="古いパソコンの画面に、別の世界線から一文字ずつメッセージが流れてくるレトロ端末演出。">
+<meta property="og:url" content="https://cia-rana.github.io/snowrite/">
+<meta property="og:image" content="https://cia-rana.github.io/snowrite/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="雪の降る暗いブラウン管の画面に、雪の結晶のマークと、白いドット文字で snowrite と表示されている">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="monitor" id="mon">
+  <div class="bezel"><div class="screen">
+    <div class="tube">
+      <div id="flash"></div>
+      <div id="offglow"></div>
+      <div class="view">
+        <canvas id="snow" width="200" height="150" aria-hidden="true"></canvas>
+        <div id="term" aria-live="polite"></div>
+        <canvas id="mosaic" width="64" height="48" aria-hidden="true"></canvas>
+      </div>
+      <div id="picfx" hidden></div>
+      <div id="wm" aria-hidden="true">cia-rana.github.io/snowrite</div>
+    </div>
+    <canvas id="pic" width="2" height="2" aria-hidden="true" hidden></canvas>
+    <button id="start" aria-label="電源を入れる（Enter）"></button>
+  </div><div id="bloom"></div><div id="offdot"></div></div>
+  <div class="front">
+    <div class="pwl"><div class="spk" aria-hidden="true"><i></i><i></i><i></i></div><div class="knobs"><button class="knob" id="krgb" aria-label="文字を虹色に光らせる" aria-pressed="false"><svg class="mk" viewBox="0 -.5 12 13" aria-hidden="true"><defs><path id="mkp-rgb" d="M6 0Q6.9 5.1 12 6 6.9 6.9 6 12 5.1 6.9 0 6 5.1 5.1 6 0z"/><clipPath id="mkc-rgb"><use href="#mkp-rgb"/></clipPath></defs><use class="hl" href="#mkp-rgb" y="1"/><use class="sh" href="#mkp-rgb"/><g clip-path="url(#mkc-rgb)"><use class="fl" href="#mkp-rgb" y="1"/></g></svg></button><button class="knob" id="ksnow" aria-label="雪を降らせる" aria-pressed="false"><svg class="mk" viewBox="0 -.5 12 13" aria-hidden="true"><defs><path id="mkp-snow" d="M7.05 0.40L7.05 11.60L4.95 11.60L4.95 0.40zM1.68 2.29L11.37 7.89L10.32 9.71L0.63 4.11zM11.37 4.11L1.68 9.71L0.63 7.89L10.32 2.29z"/><clipPath id="mkc-snow"><use href="#mkp-snow"/></clipPath></defs><use class="hl" href="#mkp-snow" y="1"/><use class="sh" href="#mkp-snow"/><g clip-path="url(#mkc-snow)"><use class="fl" href="#mkp-snow" y="1"/></g></svg></button><button class="knob" id="kff" aria-label="早送り" aria-pressed="false"><svg class="mk" viewBox="-1.83 -.5 21 13" aria-hidden="true"><defs><path id="mkp-ff" d="M0 .5l9.5 5.5L0 11.5zM11 .5l9.5 5.5L11 11.5z"/><clipPath id="mkc-ff"><use href="#mkp-ff"/></clipPath></defs><use class="hl" href="#mkp-ff" y="1"/><use class="sh" href="#mkp-ff"/><g clip-path="url(#mkc-ff)"><use class="fl" href="#mkp-ff" y="1"/></g></svg></button></div></div>
+    <div class="pwr"><span class="led"></span><button id="pbtn" aria-label="電源"></button><div class="spk" aria-hidden="true"><i></i><i></i><i></i></div></div>
+  </div>
+</div>
+
+<canvas id="tiles" aria-hidden="true"></canvas>
+<div id="dock">
+  <div id="volbox">
+    <div id="volpop">
+      <input id="vol" type="range" min="0" max="100" step="5" value="0" aria-label="音量">
+    </div>
+    <button id="mute" aria-pressed="true" aria-label="ミュート解除" data-tip="ミュート解除"></button>
+  </div>
+  <button id="solo" aria-pressed="false" aria-label="画面のみ表示" data-tip="画面のみ表示"></button>
+  <button id="fs" aria-label="全画面表示" data-tip="全画面表示"></button>
+  <button id="edit" aria-controls="panel" aria-expanded="false" aria-label="編集・操作方法" data-tip="編集・操作方法"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+</div>
+<div id="dockL">
+  <a id="xshare" href="https://x.com/intent/post?text=snowrite&amp;url=https%3A%2F%2Fcia-rana.github.io%2Fsnowrite%2F" target="_blank" rel="noopener noreferrer" aria-label="X でシェア" data-tip="X でシェア"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
+</div>
+<aside id="panel" hidden tabindex="-1" aria-label="編集・操作方法">
+  <div class="head"><h2>編集・操作方法</h2><button id="close" class="ico" aria-label="閉じる" data-tip="閉じる"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="src" spellcheck="false" aria-label="流す文章"></textarea></div>
+  <div class="row">
+    <button id="play" class="ico pri" aria-label="この内容で再生" data-tip="この内容で再生"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
+    <button id="copy" class="ico" aria-label="コピー" data-tip="コピー"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg></button>
+    <button id="share" class="ico" aria-label="共有URLをコピー" data-tip="共有URLをコピー"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2"/></svg></button>
+    <button id="pick" class="ico" aria-label="画面に映す画像を選ぶ" data-tip="画面に映す画像を選ぶ"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 17.5l5-5 3.5 3.5 2.5-2.5 4 4"/></svg></button>
+    <input id="file" type="file" accept="image/*" hidden>
+    <button id="reset" class="ico" aria-label="リセット（文章と画像をデフォルトに戻す）" data-tip="リセット（文章と画像をデフォルトに戻す）"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4.2h4.2"/></svg></button>
+  </div>
+  <details>
+    <summary>操作方法</summary>
+    <dl>
+      <dt>起動</dt><dd>画面をクリック、または <kbd>Enter</kbd> / <kbd>Space</kbd></dd>
+      <dt>一時停止・再開</dt><dd>画面をクリック、または <kbd>Space</kbd></dd>
+      <dt>再起動</dt><dd>画面をダブルクリック、または <kbd>Space</kbd> をすばやく2回</dd>
+      <dt>前面のボタン</dt><dd>右の丸ボタンで電源のオン・オフ。左の3つは、押してからのお楽しみ</dd>
+      <dt>音量</dt><dd>右下の <span class="hi" data-icon="off" role="img" aria-label="スピーカーのアイコン"></span> で音のオン・オフ（はじめはミュート）。マウスを乗せると音量のバーが出る</dd>
+      <dt>画面のみ表示</dt><dd>右下の <span class="hi" data-icon="solo" role="img" aria-label="四角のアイコン"></span> で、灰色の枠を消す</dd>
+      <dt>全画面表示</dt><dd>右下の <span class="hi" data-icon="fs" role="img" aria-label="外へ開く2本の矢印のアイコン"></span> で全画面にする。<kbd>Esc</kbd> で戻る</dd>
+      <dt>保存</dt><dd>文章・画像・音と表示の設定は、このブラウザに保存される。<span class="hi" data-icon="reset" role="img" aria-label="リセットのアイコン"></span> で文章と画像をデフォルトに戻す</dd>
+      <dt>X でシェア</dt><dd>左下の <span class="hi" data-icon="x" role="img" aria-label="X のアイコン"></span> で投稿の画面を開く。文章を書き換えているときは、その共有URLが入る</dd>
+    </dl>
+  </details>
+  <details>
+    <summary>編集方法</summary>
+    <p class="fmt-note">数字はすべてミリ秒（1000 = 1秒）です。</p>
+    <h3>基本</h3>
+    <ul>
+      <li>1行が1つのメッセージで、行ごとに名前が付く。空行は無視される</li>
+      <li><code>&lt;br&gt;</code> 名前なしで改行して続きを流す。<code>&lt;br&gt;</code> だけの行は1行空ける</li>
+      <li><code># …</code> コメント（画面には出ない）</li>
+    </ul>
+    <h3>設定（そのあとの行すべてに効く）</h3>
+    <ul>
+      <li><code>@prompt 名前</code> 行頭に付く名前。<code>@prompt</code> だけで名前なし</li>
+      <li><code>@speed 75</code> 1文字ごとの間隔</li>
+      <li><code>@wait 1000</code> 行が終わってから次の行までの待ち</li>
+      <li><code>@after 700</code> 名前を出してから本文までの待ち</li>
+    </ul>
+    <h3>演出（その場で1回）</h3>
+    <ul>
+      <li><code>@blink 3</code> カーソルを3回点滅させてから次へ</li>
+      <li><code>@pause 1500</code> カーソルを残したまま止まる</li>
+      <li><code>@enter</code> Enter（クリック・<kbd>Space</kbd>）を押すまで止まる</li>
+      <li><code>@clear 400</code> 待ってから画面を消す</li>
+      <li><code>@off 2500</code> 待ってから電源を切る（そのあとの行は流さない）</li>
+      <li><code>@warp 2500</code> 待ってから、全体が回りながら光に包まれて消える（そのあとの行は流さない）</li>
+    </ul>
+    <h3>行ごとの指定（行の先頭の <code>{…}</code>）</h3>
+    <ul>
+      <li><code>{w=1800 a=900 s=120 p=名前 dim}本文</code></li>
+      <li><code>w</code> 行の前の待ち　<code>a</code> 名前のあとの待ち　<code>s</code> 速さ　<code>p=</code> 名前（空で名前なし）　<code>dim</code> 暗い色</li>
+    </ul>
+    <h3>文中の指定</h3>
+    <ul>
+      <li><code>文の{s=300}途中{w=800}で</code> <code>s</code> でそこから速さを変える（行の終わりまで）、<code>w</code> でそこで止まる</li>
+    </ul>
+  </details>
+  <div id="toast" role="status" aria-live="polite"></div>
+</aside>
+
+<script src="app.js"></script>
+<!-- アクセス数の計測（GoatCounter。Cookie は使わない）。ページのパスは、上の canonical の「/snowrite/」として数える。
+     共有URLの文章（# 以降）は送られない。「?」以降は送られるので、app.js が先に動いて外してある -->
+<script data-goatcounter="https://ciarana.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

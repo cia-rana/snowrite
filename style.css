@@ -1,0 +1,475 @@
+/* =========================================================
+   snowrite — 見た目
+   1. 土台（色の変数・ページ全体）
+   2. モニターの枠と前面パネル
+   3. 画面（ガラスと表示面）
+   4. 文字とカーソル
+   5. 演出（起動の発光・電源オフ・虹色の文字と金色の筐体）
+   6. 画面のみ表示
+   7. 右下のボタン列
+   8. 編集パネル
+   9. ボタンの名前（ツールチップ）
+  10. 画面の向き・動きを減らす設定
+   ========================================================= */
+
+/* ---- 1. 土台 ---- */
+/* 表示面の色：真っ黒ではない。内側の蛍光体とスモークガラスのせいで、わずかに緑と青を帯びたダークグレーに見える。
+   --glass が基本の色、--glass-mid と --glass-hi は電源が入って少し明るくなったときの色、--glass-gap は表示面のまわりの暗いすき間 */
+:root{--room:#14161a;--case:#bfc0bf;--case-d:#9c9e9e;--glass:#1e2421;--glass-mid:#242927;--glass-hi:#2a2e2c;--glass-gap:#1a1f1c;--ph:#f4f4f2;--ph-dim:#8c8c8a;--glow:rgba(255,255,255,.5);--core:rgba(255,255,255,.55)}
+/* --vh：見えている範囲の高さの1％。
+   スマホのブラウザでは、vh も dvh も、ツールバーのぶんを含んだ高さになることがある
+   （iOS の Safari の横向きでは、ツールバーを隠しても上に帯が残り、そのぶんモニターの下が切れた）。
+   そこで body を「画面に固定した箱」（position:fixed; inset:0）にして、その高さを app.js が測って --vh に入れる。
+   画面に固定した箱は、右下のボタンと同じく、実際に見えている範囲にぴったり重なる。
+   ここの値は、app.js が測るまでの仮の値 */
+:root{--vh:1vh}
+@supports (height:1dvh){:root{--vh:1dvh}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+/* スマホの Safari は、横向きにすると文字を自動で大きくする。文字の大きさは画面の幅から決めているので、勝手に変えさせない */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* body は、見えている範囲に重なる箱。モニターは、そのまん中に置く */
+body{position:fixed;inset:0;height:auto}
+/* 背景を押しても一時停止・再起動が効くようにするための指定。
+   すばやく2回押したときに、文字が選ばれたり、スマホで拡大されたりしないようにする（設定パネルの中の文字は選べる） */
+body{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#panel{-webkit-user-select:text;user-select:text}
+/* iOS の Safari は、押せるものとして作られていない場所のタップを、クリックとして知らせない。
+   タッチの端末では、背景も「押せるもの」として扱わせる（カーソルは出ないので、見た目は変わらない） */
+@media (hover:none),(pointer:coarse){body{cursor:pointer}}
+body{margin:0;background:var(--room) radial-gradient(ellipse at 50% 30%,#2a2d33 0,var(--room) 70%);color:var(--ph);font-family:"DotGothic16","MS Gothic","Osaka-Mono",monospace;display:grid;place-items:center;overflow:hidden}
+
+/* ---- 2. モニターの枠と前面パネル ---- */
+/* スマホ：ダブルタップでの拡大や文字選択を止めて、タップをそのまま操作に使う */
+#mon{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+/* 枠（ベゼル）の太さと、黒い画面の比率。変えるときは、はじめの4つの数字だけを変える。
+     --px：左右の枠の太さ   --pt：上の枠の太さ   --pb：下の枠の太さ（前面パネルが入る）。どれも枠全体の幅を 1 とした割合
+     --r ：黒い画面（.tube）の 横÷縦。4:3 なら 1.33333、16:10 なら 1.6
+   --h は「枠全体の高さ ÷ 幅」で、上の4つから決まる（0.998 は .tube のまわりのすき間の分）。
+   --w は枠全体の幅。ウィンドウの幅の 96% か、高さがウィンドウの高さの 98% に収まる幅の、小さいほう。
+   （padding を % で書くと、枠ではなくウィンドウの幅に対する割合になり、ウィンドウの形で画面の比率が変わってしまう。
+     そのため、枠の太さは --w に掛けて決めている） */
+/* 高さは、aspect-ratio ではなく、幅×比率（--h）で直接決める。
+   iOS の Safari では、aspect-ratio に calc() の入った値（1/var(--h)）を書くと設計と違う比率になり、モニターが縦に長くなる */
+.monitor{--px:.09;--pt:.085;--pb:.135;--r:1.33333;
+  --h:calc((1 - 2*var(--px))/(var(--r)*.997976) + var(--pt) + var(--pb));
+  --w:min(96vw,calc(98*var(--vh)/var(--h)));width:var(--w);height:calc(var(--w)*var(--h));min-height:0;background:linear-gradient(160deg,var(--case),var(--case-d));border-radius:6px;padding:calc(var(--w)*var(--pt)) calc(var(--w)*var(--px)) calc(var(--w)*var(--pb));box-shadow:0 30px 60px rgba(0,0,0,.6),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -6px 12px rgba(0,0,0,.15);position:relative}
+/* 前面パネル（オリジナル配置）：両端に左右対称のスピーカーのスリット。
+   左のスピーカーの右にボタン2つ、右のスピーカーの左に電源ランプと電源ボタン */
+/* 前面パネルの高さと位置も、枠の幅に対する割合で決める。下の枠の、上下の真ん中に置く。左右は画面の端より少し内側 */
+.front{position:absolute;left:calc(var(--w)*(var(--px) + .009));right:calc(var(--w)*(var(--px) + .009));bottom:calc(var(--w)*(var(--pb) - .0586)/2);height:calc(var(--w)*.0586);display:grid;grid-template-columns:1fr 1fr;align-items:center}
+/* 左右のまとまり。スピーカーの外側の余白を左右で同じ割合にして、鏡写しにそろえる */
+.pwl,.pwr{height:100%;display:flex;align-items:center;gap:clamp(8px,1.4vw,14px)}
+.pwr{justify-content:flex-end}
+/* スリットとボタンの大きさは、％や aspect-ratio ではなく、枠の幅（--w）から直接決める。
+   iOS の Safari では、「高さ％＋aspect-ratio」で幅を決めたボタンが、入れ子の flex の中で幅 0 になって消えてしまうため。
+   もとの割合（前面パネルの高さ --w×.0586 に対して、スリット46％・左のボタン58％・電源ボタン62％）と同じ大きさ */
+.spk{height:calc(var(--w)*.026956);flex:none;display:flex;gap:clamp(5px,1vw,10px)}
+.pwl .spk{margin:0 clamp(12px,3.4vw,40px) 0 4.5%}
+.pwr .spk{margin:0 4.5% 0 clamp(12px,3.4vw,40px)}
+.spk i{display:block;flex:none;height:100%;width:clamp(4px,.7vw,7px);border-radius:99px;background:#6c6f70;box-shadow:inset 0 1px 2px rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.4)}
+.knobs{display:flex;flex:none;gap:clamp(10px,2.2vw,22px)}
+/* --rim：ボタンの側面（下に見える縁）の厚み。モニターの大きさに比例させる（幅1190pxで2px）。
+   決まった2pxのままだと、スマホの小さいボタン（約13px）では側面が厚く見え、面のまん中のくぼみが上に寄って見える */
+.knob,#pbtn{--rim:clamp(.75px,calc(var(--w)*.00168),2px)}
+.knob{display:block;flex:none;padding:0;border:0;cursor:pointer;width:calc(var(--w)*.033988);height:calc(var(--w)*.033988);border-radius:50%;background:linear-gradient(180deg,#8d9091,#75787a);box-shadow:0 var(--rim) 0 #5f6263,0 calc(var(--rim)*1.5) calc(var(--rim)*2) rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+/* 押している間だけ沈む。オンになっていても、指を離せば元の位置に戻る */
+/* ボタンがオンの間、ボタンの面に出る、彫り込み（凹）のマーク：左から、きらめき・結晶・早送りの三角2つ。
+   3枚重ねで彫った感じを出す：下にずらした明るい縁（.hl）、上のふちが落とす影（.sh）、その内側の底（.fl） */
+.knob{position:relative}
+.mk{position:absolute;left:50%;top:calc(50% + var(--rim)/2);width:48%;height:52%;transform:translate(-50%,-50%);overflow:visible;pointer-events:none;opacity:0;transition:opacity .25s;
+  --mk-hl:rgba(255,255,255,.5);--mk-sh:#3b3e3f;--mk-fl:#5d6061}
+#kff .mk{width:67.85%;height:42%}   /* 三角2つは横に長いので、丸い面に収まる大きさにする */
+/* くぼみは、見た目のまん中に置く。
+   上下：ボタンは、面の下に側面（--rim）が見えている。面のまん中ではなく、面と側面を合わせたまん中に置く（側面の半分だけ下げる）。
+   左右：きらめきと結晶は、形のまん中をボタンのまん中に合わせる（SVG の viewBox を形に合わせてある）。
+         三角2つは右にとがっていて、重さが左にある。形のまん中を合わせると左寄りに見えるので、重さのまん中（重心）を合わせる
+         （viewBox で、幅の約7.5％だけ右へ寄せてある）。
+   幅と高さは両方とも決めておく（自動の幅に頼らない） */
+.mk .hl{fill:var(--mk-hl)}.mk .sh{fill:var(--mk-sh)}.mk .fl{fill:var(--mk-fl)}
+.rgb #krgb .mk,.snow #ksnow .mk,.ff #kff .mk{opacity:1}
+#mon.gold .mk{--mk-hl:rgba(255,250,215,.9);--mk-sh:#4a3303;--mk-fl:#93690a}
+.knob:active{transform:translateY(calc(var(--rim)/2));box-shadow:0 calc(var(--rim)/2) 0 #5f6263,0 calc(var(--rim)/2) var(--rim) rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.3)}
+.front :is(.knob,#pbtn):focus-visible{outline:2px solid #fff;outline-offset:2px}
+.led{flex:none;width:clamp(6px,.9vw,9px);height:clamp(6px,.9vw,9px);border-radius:50%;background:#3a3c3a;box-shadow:inset 0 1px 2px #000}
+.on .led{background:#bdf04a;box-shadow:0 0 8px #bdf04a}
+#pbtn{display:block;flex:none;padding:0;cursor:pointer;width:calc(var(--w)*.036332);height:calc(var(--w)*.036332);border-radius:50%;border:1px solid #8f9292;background:linear-gradient(180deg,#b6b8b8,#a4a6a6);box-shadow:0 var(--rim) 0 #7f8282,0 calc(var(--rim)*1.5) calc(var(--rim)*2) rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.5)}
+/* 電源ボタンは、押している間だけ沈み、離すと元の位置に戻る（電源が入っている間も、押し込まれたままにはしない）。
+   起動の途中（.pw が付いてから .lit が付くまで）と、電源が切れる途中（.off）は、押しても何も起きないので、
+   ボタンは沈まず、指のカーソルも出さない */
+:is(.pw:not(.lit),.off) #pbtn{cursor:default}
+#mon:not(.pw) #pbtn:active,#mon.lit:not(.off) #pbtn:active{transform:translateY(calc(var(--rim)/2));box-shadow:0 calc(var(--rim)/2) 0 #7f8282,0 calc(var(--rim)/2) var(--rim) rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+
+/* ---- 3. 画面（ガラスと表示面） ---- */
+.bezel{height:100%;position:relative}
+/* 手前のガラス面：枠にはまった黒いガラス。表示面はこの奥に少し小さく入る */
+.screen{position:relative;height:100%;background:var(--glass-gap);border-radius:5px;overflow:hidden}
+/* ガラスの反射：上からかぶさる弧のつや、左上の照り返し、右下の淡い映り込み */
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:9;border-radius:inherit;
+  background:
+    /* 曲面：真ん中がふくらんで光を受け、四隅へ向かって落ち込む */
+    radial-gradient(ellipse 62% 58% at 50% 46%,rgba(255,255,255,.075) 0,rgba(255,255,255,.03) 45%,transparent 75%),
+    radial-gradient(ellipse 75% 72% at 50% 50%,transparent 62%,rgba(0,0,0,.38) 100%),
+    radial-gradient(ellipse 120% 60% at 50% 136%,rgba(255,255,255,.06) 0,rgba(255,255,255,.03) 58%,transparent 60%),
+    radial-gradient(ellipse 120% 70% at 50% -38%,rgba(255,255,255,.2) 0,rgba(255,255,255,.1) 55%,rgba(255,255,255,.03) 69.5%,transparent 70%),
+    radial-gradient(ellipse 30% 22% at 20% 16%,rgba(255,255,255,.14),transparent 70%),
+    radial-gradient(ellipse 45% 30% at 82% 96%,rgba(255,255,255,.05),transparent 70%),
+    linear-gradient(180deg,rgba(255,255,255,.04),transparent 30%,transparent 80%,rgba(255,255,255,.03));
+  box-shadow:inset 0 14px 16px -6px #000,inset 12px 0 14px -6px #000,inset -6px 0 10px -6px rgba(0,0,0,.9),inset 0 -6px 10px -6px rgba(0,0,0,.9),inset 0 0 26px rgba(0,0,0,.8)}
+/* 奥の表示面：ブラウン管らしく角が丸く、ガラスとの間に暗いすき間ができる */
+.tube{container-type:size;position:absolute;inset:.7% .6%;border-radius:8px/10px;overflow:hidden;background:radial-gradient(ellipse at center,#222725 0,var(--glass) 60%);box-shadow:0 0 0 1px rgba(255,255,255,.025),0 0 14px 5px rgba(0,0,0,.95)}
+/* 走査線（目立たない薄さ） */
+.tube::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}
+.tube::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;border-radius:inherit;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.6));box-shadow:inset 0 0 30px rgba(0,0,0,.85)}
+/* 電源が入ると、表示面がうっすら明るくなる。光った瞬間だけ白飛びさせる */
+.on .tube{background:radial-gradient(ellipse at center,var(--glass-hi) 0,var(--glass-mid) 55%,var(--glass) 100%);animation:flashpop 2s ease-out}
+
+/* ---- 4. 文字とカーソル ---- */
+/* 映る範囲：文字・雪・起動のモザイクは、表示面の端までは映らない。四方に少しだけ、何も映らない帯を残す。
+   ・帯の幅は、表示面の幅の2%（上下も同じ長さ）。画面のみ表示で縦に短いときは、高さの2.67%まで
+   ・ガラスの光沢（.screen::after）、映り込みの画像（#pic）、走査線、起動の発光は .tube の側にあるので、これまで通り端まで映る
+   ・ここをはみ出した文字や雪は、この端で切れる */
+.view{position:absolute;inset:min(2cqw,2.67cqh);container-type:size;overflow:hidden;border-radius:5px}
+/* 文字の大きさは、映る範囲の幅に比例させる（画面の大きさが変わっても文字の位置が同じに見える）。
+   帯を作る前と同じ大きさ・同じ位置・同じ1行の文字数になる数字にしてある（2.56 ÷ 0.96 ＝ 2.6667、余白も同じ考え方） */
+#term{scrollbar-width:none;position:absolute;inset:0;padding:3.125% 4.1667%;font-size:2.6667cqw;font-weight:400;line-height:1.6;white-space:pre-wrap;word-break:break-all;letter-spacing:.04em;text-shadow:none;overflow:hidden;opacity:0;color:var(--ph)}
+#term::-webkit-scrollbar{display:none}
+/* 雪（前面の左の、まん中のボタン）：文字の後ろに降らせる。粗いマス目に描いたものを引き伸ばして、ドットの粒に見せる（描くのは app.js）。
+   画面がついている間（.lit）だけ見せる。起動の発光が続いている間は出さず、発光が消えてから、ゆっくり現れる。
+   ボタンで入り切りしたときも、ゆっくり現れて消える。
+   電源を切るときは、文字と同じく、消える動きの間は映ったままで、表示面が元の大きさに戻る瞬間にすぐ消す
+   （ゆっくり消すと、暗くなった画面に、止まった雪がしばらく残って見える） */
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;opacity:0;transition:opacity .8s}
+#mon.snow.lit #snow{opacity:1}
+#mon:not(.lit) #snow{transition:none}
+/* 設定で選んだ画像：画面のガラスに映り込んでいる（反射している）ように見せる。
+   ・反射なので、電源が入っているかどうかに関係なく、いつも映っている。電源を切るときに表示面が縮んでも、一緒には縮まない
+     （そのために .tube の外、ガラスの光沢 .screen::after のすぐ下に置く。位置と角の丸みは .tube と同じ）
+   ・くっきりとは映さない：薄く、少しぼかして、色も浅くする。明るいところだけがガラスに乗る（screen 合成）
+   ・画面いっぱいに広げ、魚眼のゆがみを付ける。それは app.js の drawPic が絵として描いている */
+#pic{position:absolute;left:.6%;top:.7%;width:98.8%;height:98.6%;border-radius:8px/10px;z-index:8;pointer-events:none;user-select:none;
+  mix-blend-mode:screen;opacity:.1;filter:blur(1.2px) saturate(.7)}
+#pic[hidden]{display:none}
+/* 映り込みには走査線を乗せない（反射はガラスの表面のもので、走査線は中の表示面のものだから）。
+   走査線（.tube::before）は画面全体を1行おきに少し暗くしているので、映り込みの明るいところでは、
+   同じ位置・同じ太さの白い線を薄く重ねて、暗くなった分をちょうど打ち消す。
+   ・どこで打ち消すか（映り込みの明るさ）は、app.js の drawPic が作る型抜き（mask）で決まる。暗いところは走査線が残る
+   ・文字のような明るいものには、この薄さではほとんど効かないので、文字の走査線はそのまま残る
+   ・.tube の中、走査線のすぐ上・周辺の暗がり（.tube::after）の下に置く。電源を切るときは走査線と一緒に縮む */
+#picfx{position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.0145) 0 1px,transparent 1px 3px);
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+#picfx[hidden]{display:none}
+#wm{position:absolute;left:1.5%;top:50%;transform:translateY(-50%);z-index:2;writing-mode:vertical-rl;white-space:nowrap;pointer-events:none;user-select:none;font-size:max(7px,min(1.5cqw,2cqh));line-height:1;letter-spacing:.35em;color:rgba(255,255,255,.04)}
+/* スマホなどの小さい画面では、字が5pxほどになり、線が細すぎて見えなくなる。字の大きさに下限を付け、そのぶん少し濃くする */
+@container (max-width:560px){#wm{color:rgba(255,255,255,.085)}}
+/* ドットフォントに光を重ねる */
+#term>div{filter:drop-shadow(0 0 .04em var(--core)) drop-shadow(0 0 .23em var(--glow));min-height:1.6em}
+.on #term{opacity:1;animation:flick 4s infinite}
+.dim{color:var(--ph-dim);text-shadow:none}
+.cur{display:inline-block;width:.6em;height:.12em;vertical-align:-.08em;background:var(--ph);box-shadow:0 0 6px var(--glow);animation:blink 1s steps(1) infinite}
+.cur.solid{animation:none}
+.cur.off{visibility:hidden}
+.cur.paused{animation:blink 1s steps(1) infinite}
+/* 起動前は画面全体が「電源を入れる」ボタン */
+#start{position:absolute;inset:0;z-index:10;background:transparent;border:0;cursor:pointer}
+#start:focus-visible{outline:2px solid var(--ph);outline-offset:-8px}
+@keyframes blink{50%{opacity:0}}
+@keyframes flick{0%,47%,100%{filter:brightness(1)}48%{filter:brightness(.92)}49%{filter:brightness(1.04)}}
+
+/* ---- 5. 演出 ---- */
+/* 起動のモザイク：「ぴぽ！」の途中で一瞬だけ、文字のドットと同じ大きさの粒が、映る範囲（.view）いっぱいに映る。絵は app.js が描く。
+   小さな絵を引きのばして、粒の角をくっきり出す。走査線よりは奥。全体を半分の濃さにして、うっすら映る程度にする */
+#mosaic{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;image-rendering:pixelated;opacity:.5}
+/* 起動の発光：中心は青みのある白、外へ向かってはっきり青く。走査線より手前に出して線を消し、#bloom で枠まで光をにじませる。
+   長さは起動音「ぶぉーん」に合わせる：モザイクが消えたあとに一瞬ピカッと光ってから本発光になり、音の前半（--glow-hold）は明るいまま、
+   そこから、小刻みに震えながら止まらずに弱まって消える（--glow-fade）。はじめは速く弱まり、終わりに近づくほどゆっくり消える。
+   起動音も同じ消え方で小さくなって、光と同時に消える。これらの値は app.js が入れる */
+#flash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#f2f7ff 0,#d0e1ff 40%,#a6c5ff 80%,#8ab1ff 100%)}
+#bloom{position:absolute;inset:0;z-index:11;pointer-events:none;opacity:0;border-radius:5px;background:rgba(176,208,255,.58);box-shadow:0 0 30px 14px rgba(208,227,255,1),0 0 110px 60px rgba(154,193,255,.82),0 0 240px 140px rgba(116,167,255,.58),0 0 440px 260px rgba(86,145,255,.34)}
+.on :is(#flash,#bloom){animation:glow-in .75s linear forwards,glow-out var(--glow-fade,1.4s) linear var(--glow-hold,.6s) forwards}
+/* glow-out：落ち着かない光のように、小刻みにぷるぷる震えながら消えていく。
+   土台は「はじめは速く、終わりほどゆっくり」の下り坂（残り具合の1.8乗。起動音の消え方と同じ）。
+   震え方は一定にしない：速く震えるかたまり（約0.03〜0.05秒おき、上下それぞれ5%以内）と、
+   ほとんど震えずに下がっていく間（約0.08〜0.16秒おき）が、長さを変えながら入れ替わる。暗くなるほど震えも小さくなる */
+/* つく瞬間：一瞬ピカッと光ってすぐ暗くなり、そこから本来の明るさまで立ち上がる */
+@keyframes glow-in{0%{opacity:0}7%{opacity:1}19%{opacity:.3}32%{opacity:.2;animation-timing-function:ease-out}100%{opacity:1}}
+@keyframes glow-out{0%{opacity:1}0.88%{opacity:.946}1.56%{opacity:.929}2.54%{opacity:.974}5.5%{opacity:.899}6.4%{opacity:.909}7.12%{opacity:.837}7.94%{opacity:.883}8.87%{opacity:.824}9.72%{opacity:.867}10.41%{opacity:.841}13.68%{opacity:.779}14.63%{opacity:.774}15.62%{opacity:.716}16.39%{opacity:.741}17.2%{opacity:.685}18.24%{opacity:.74}19.35%{opacity:.64}22.12%{opacity:.649}22.83%{opacity:.606}23.76%{opacity:.649}24.61%{opacity:.644}25.71%{opacity:.565}26.74%{opacity:.6}29.78%{opacity:.524}32.69%{opacity:.502}34.76%{opacity:.452}35.65%{opacity:.416}36.48%{opacity:.472}37.17%{opacity:.417}40.02%{opacity:.392}41.84%{opacity:.383}44.46%{opacity:.343}45.32%{opacity:.303}46.24%{opacity:.302}47.3%{opacity:.344}48.35%{opacity:.279}49.27%{opacity:.316}51.76%{opacity:.264}54.36%{opacity:.25}56.37%{opacity:.222}57.46%{opacity:.235}58.2%{opacity:.185}59.05%{opacity:.19}59.86%{opacity:.208}62.68%{opacity:.164}66.13%{opacity:.144}69.38%{opacity:.116}70.4%{opacity:.123}71.43%{opacity:.094}72.2%{opacity:.09}73.03%{opacity:.109}73.8%{opacity:.103}74.69%{opacity:.068}77.21%{opacity:.071}78.25%{opacity:.08}79.04%{opacity:.052}79.81%{opacity:.064}80.91%{opacity:.044}81.86%{opacity:.034}82.82%{opacity:.053}85.48%{opacity:.033}88.92%{opacity:.018}91.41%{opacity:.013}92.1%{opacity:.002}92.87%{opacity:.019}93.94%{opacity:0}94.85%{opacity:0}95.86%{opacity:.01}100%{opacity:0}}
+@keyframes flashpop{0%{filter:brightness(1)}6%{filter:brightness(1.8) saturate(1.2)}30%{filter:brightness(1.2)}100%{filter:brightness(1)}}
+/* 動きを減らす設定のときに使う、短い発光 */
+@keyframes flash{0%{opacity:0}6%{opacity:1}30%{opacity:.95}100%{opacity:0}}
+@keyframes bloom{0%{opacity:0}6%{opacity:1}22%{opacity:.9}100%{opacity:0}}
+/* 電源を切る「ピュン」：一瞬で上下からつぶれて光る線になり、横からシュッと縮んで、
+   中央の光の点が一度きらっとしてから消える */
+#offglow{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;background:linear-gradient(#cfe0ff,#fff 50%,#cfe0ff)}
+#offdot{position:absolute;left:50%;top:50%;z-index:12;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;pointer-events:none;opacity:0;background:#fff;box-shadow:0 0 8px 3px #fff,0 0 24px 10px rgba(170,205,255,.8),0 0 60px 24px rgba(130,180,255,.35)}
+.off .tube{animation:crtoff .42s forwards}
+.off #offglow{animation:offglow .42s forwards}
+.off #offdot{animation:offdot .42s forwards}
+@keyframes crtoff{
+  0%{transform:scale(1,1);animation-timing-function:cubic-bezier(.7,0,1,.6)}
+  28%{transform:scale(1.02,.006);animation-timing-function:cubic-bezier(.8,0,.9,.4)}
+  62%{transform:scale(0,.006)}
+  100%{transform:scale(0,0)}}
+@keyframes offglow{0%{opacity:0}20%{opacity:1}100%{opacity:1}}
+@keyframes offdot{0%,56%{opacity:0;transform:scale(.4)}66%{opacity:1;transform:scale(1.5,1.1)}100%{opacity:0;transform:scale(.1)}}
+/* 虹色の文字（前面の左のボタン）：1文字は1色。隣の文字とは色がずれていて、色の並びが行の上を流れ続ける。
+   文字ごとの順番（--i、app.js の type が付ける）の分だけ、同じ動きを先へ進めている。
+   文字の輪郭がくっきり見えるように、光は文字のすぐまわりだけに細く付ける（文字と同じ色＝currentColor）。
+   ときどき、輪郭を白く光らせてギラつかせる */
+#mon.rgb .ch{
+  animation:rgb-ch 1.28s linear infinite,rgb-spark .9s linear infinite;
+  animation-delay:calc(var(--i,0)*-80ms),calc(var(--i,0)*-170ms)}
+/* 行にかけていた白いにじみは外し、色の濃さと明るさだけを上げる */
+#mon.rgb #term>div{filter:saturate(1.3) brightness(1.15)}
+/* 薄い文字の行は、虹色のまま少し暗くする */
+#mon.rgb #term>div.dim{opacity:.55}
+/* カーソルも虹色にする。色は「次に打つ文字」の色で、文字の色の流れとひと続きになる
+   （--i は app.js が、文字を打つたびに1つ進める）。点滅や点灯の切り替えは、白いときと同じ */
+#mon.rgb .cur{background:currentColor;box-shadow:0 0 .08em currentColor,0 0 .3em currentColor;
+  animation:blink 1s steps(1) infinite,rgb-ch 1.28s linear infinite;animation-delay:0s,calc(var(--i,0)*-80ms)}
+#mon.rgb .cur.solid{animation:rgb-ch 1.28s linear infinite;animation-delay:calc(var(--i,0)*-80ms)}
+#mon.rgb .cur.paused{animation:blink 1s steps(1) infinite,rgb-ch 1.28s linear infinite;animation-delay:0s,calc(var(--i,0)*-80ms)}
+@keyframes rgb-ch{
+  0%,100%{color:#ff0f3c}12.5%{color:#ff8a00}25%{color:#fff200}37.5%{color:#2bff1a}
+  50%{color:#00ffe1}62.5%{color:#1f8bff}75%{color:#9a3dff}87.5%{color:#ff1fd0}}
+/* 虹色のボタンの2段階目から（#mon.gold）：筐体を金色にする。鏡のように磨き上げた金属に見せるため、
+   ・画面の中心から放射状に、白に近い帯と濃い琥珀色の帯を交互に並べる（conic-gradient）
+   ・上半分に、境目のくっきりした白い照り（クリアコートの映り込み）を重ねる
+   ・筐体の端の2か所に、放射状に広がる小さな光を置く（下の ::after）
+   ・外側と画面のまわりに、明るい縁と暗い縁を付ける
+   ボタンは、白い点の照り返しと下からの照り返しで、金の玉のように見せる。動きは付けない。
+   画面のみ表示のときは筐体が見えないので、何もしない（body:not(.solo) で絞っている） */
+body:not(.solo) #mon.gold{
+  background:
+    radial-gradient(ellipse 135% 62% at 50% -24%,rgba(255,255,255,.62) 0,rgba(255,255,255,.2) 69.6%,rgba(255,255,255,0) 70%),
+    linear-gradient(180deg,rgba(255,255,255,0) 89%,rgba(255,244,190,.6) 96.5%,rgba(60,35,0,.55) 100%),
+    conic-gradient(from 205deg at 50% 46%,#fffbe2 0deg,#f6d150 14deg,#a06c08 34deg,#f9dc68 52deg,#fff 60deg,#f3cd4e 70deg,#8c5c04 96deg,#e9bf44 122deg,#fff7cf 138deg,#d6a52b 156deg,#7e5203 186deg,#f2cb4d 212deg,#fff 226deg,#f7d75c 238deg,#9a6809 268deg,#eec548 296deg,#fffbe2 318deg,#c4921a 338deg,#fffbe2 360deg);
+  box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 26px rgba(255,236,150,.55),0 0 100px rgba(255,200,60,.42),
+    inset 0 0 0 1px rgba(255,251,226,.95),inset 0 4px 0 #fff,inset 4px 0 4px rgba(255,255,255,.75),inset -4px 0 6px rgba(70,40,0,.5),inset 0 -10px 16px rgba(70,40,0,.55)}
+/* 筐体の端の光：左上の角と右の縁に、細い光が放射状に広がる小さなきらめきを置く。筐体の外にもはみ出して光る。
+   光の筋の長さはそろえない。斜め45度の4本をいちばん長く強く、縦横の4本を中くらい、その間の8本を短く弱くしてある。
+   絵は SVG（--glint）で、先へ行くほど細く薄くなる三角形を、角度を変えて並べたもの。
+   筐体より一回り大きい透明な層に描いていて、クリックは通す。
+   はみ出す幅（--mx・--my）は、枠の幅の 9% まで。ただし、ウィンドウの端までの余白より大きくはしない
+   （ウィンドウからはみ出すと、ページが横や縦にずれて動かせるようになってしまうため）。
+   --s1・--s2 は、それぞれの光の大きさ（斜めの筋の端から端まで） */
+body:not(.solo) #mon.gold::after{content:"";position:absolute;z-index:11;pointer-events:none;
+  --mx:min(var(--w)*.09,(100vw - var(--w))/2);--my:min(var(--w)*.09,(100*var(--vh) - var(--w)*var(--h))/2);
+  --s1:calc(var(--w)*.14);--s2:calc(var(--w)*.108);
+  --glint:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cdefs%3E%3CradialGradient id='a' gradientUnits='userSpaceOnUse' cx='0' cy='0' r='48'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='1'/%3E%3Cstop offset='0.3' stop-color='%23fff' stop-opacity='0.75'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='b' gradientUnits='userSpaceOnUse' cx='0' cy='0' r='25'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='c' gradientUnits='userSpaceOnUse' cx='0' cy='0' r='17'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.6'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='h' gradientUnits='userSpaceOnUse' cx='0' cy='0' r='20'%3E%3Cstop offset='0' stop-color='%23fffbe2' stop-opacity='0.45'/%3E%3Cstop offset='1' stop-color='%23fffbe2' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='k' gradientUnits='userSpaceOnUse' cx='0' cy='0' r='6'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='1'/%3E%3Cstop offset='0.45' stop-color='%23fff' stop-opacity='0.9'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle r='20' fill='url(%23h)'/%3E%3Cg fill='url(%23c)'%3E%3Cpath transform='rotate(22.5)' d='M0-0.7L14 0 0 0.7z'/%3E%3Cpath transform='rotate(67.5)' d='M0-0.7L17 0 0 0.7z'/%3E%3Cpath transform='rotate(112.5)' d='M0-0.7L12 0 0 0.7z'/%3E%3Cpath transform='rotate(157.5)' d='M0-0.7L16 0 0 0.7z'/%3E%3Cpath transform='rotate(202.5)' d='M0-0.7L15 0 0 0.7z'/%3E%3Cpath transform='rotate(247.5)' d='M0-0.7L13 0 0 0.7z'/%3E%3Cpath transform='rotate(292.5)' d='M0-0.7L17 0 0 0.7z'/%3E%3Cpath transform='rotate(337.5)' d='M0-0.7L12 0 0 0.7z'/%3E%3C/g%3E%3Cg fill='url(%23b)'%3E%3Cpath transform='rotate(0)' d='M0-1L24 0 0 1z'/%3E%3Cpath transform='rotate(90)' d='M0-1L21 0 0 1z'/%3E%3Cpath transform='rotate(180)' d='M0-1L25 0 0 1z'/%3E%3Cpath transform='rotate(270)' d='M0-1L22 0 0 1z'/%3E%3C/g%3E%3Cg fill='url(%23a)'%3E%3Cpath transform='rotate(45)' d='M0-1.3L48 0 0 1.3z'/%3E%3Cpath transform='rotate(135)' d='M0-1.3L41 0 0 1.3z'/%3E%3Cpath transform='rotate(225)' d='M0-1.3L46 0 0 1.3z'/%3E%3Cpath transform='rotate(315)' d='M0-1.3L43 0 0 1.3z'/%3E%3C/g%3E%3Ccircle r='6' fill='url(%23k)'/%3E%3C/svg%3E");
+  inset:calc(-1*var(--my)) calc(-1*var(--mx));
+  background:var(--glint) calc(var(--mx) - var(--s1)/2) calc(var(--my) - var(--s1)/2)/var(--s1) var(--s1) no-repeat,
+    var(--glint) calc(100% - var(--mx) + var(--s2)/2) calc(64% - var(--my)*.28 + var(--s2)*.14)/var(--s2) var(--s2) no-repeat}
+/* 画面のまわりの縁：下と右に明るい線、上と左に暗い線を入れて、磨いた枠に画面がはめ込まれているように見せる */
+body:not(.solo) #mon.gold .screen{box-shadow:0 3px 0 #fffbe2,3px 0 0 rgba(255,246,200,.8),0 -3px 0 rgba(60,35,0,.8),-3px 0 0 rgba(60,35,0,.6),0 0 0 6px rgba(255,214,90,.3),0 0 18px rgba(255,236,150,.35)}
+#mon.gold .knob{background:radial-gradient(circle at 32% 24%,#fff 0,#fff 11%,rgba(255,255,255,0) 30%),radial-gradient(circle at 62% 88%,rgba(255,244,180,.95) 0,rgba(255,244,180,0) 40%),radial-gradient(circle at 50% 42%,#ffe57a 0,#d9a520 45%,#6b4803 100%);
+  box-shadow:0 var(--rim) 0 #5e4205,0 calc(var(--rim)*1.5) calc(var(--rim)*3) rgba(0,0,0,.45),0 0 10px rgba(255,224,110,.7),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(60,35,0,.55)}
+#mon.gold .knob:active{box-shadow:0 calc(var(--rim)/2) 0 #5e4205,0 calc(var(--rim)/2) var(--rim) rgba(0,0,0,.45),0 0 10px rgba(255,224,110,.7),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(60,35,0,.55)}
+#mon.gold #pbtn{border-color:#8a6309;background:radial-gradient(circle at 32% 24%,#fff 0,#fff 12%,rgba(255,255,255,0) 32%),radial-gradient(circle at 62% 88%,rgba(255,250,215,.95) 0,rgba(255,250,215,0) 42%),radial-gradient(circle at 50% 42%,#fff3ae 0,#ecc13f 48%,#8a6309 100%);
+  box-shadow:0 var(--rim) 0 #6f5008,0 calc(var(--rim)*1.5) calc(var(--rim)*3) rgba(0,0,0,.45),0 0 12px rgba(255,230,130,.8),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(60,35,0,.5)}
+#mon.gold:not(.pw) #pbtn:active,#mon.gold.lit:not(.off) #pbtn:active{box-shadow:0 calc(var(--rim)/2) 0 #6f5008,0 calc(var(--rim)/2) var(--rim) rgba(0,0,0,.45),0 0 12px rgba(255,230,130,.8),inset 0 1px 0 #fff,inset 0 -2px 3px rgba(60,35,0,.5)}
+#mon.gold .spk i{background:linear-gradient(90deg,#3d2a02,#7a580d);box-shadow:inset 0 1px 2px rgba(30,16,0,.9),0 1px 0 #fffbe2,1px 0 0 rgba(255,246,200,.75),-1px 0 0 rgba(60,35,0,.5)}
+/* 電源ランプ：黄緑は金色に埋もれるので、金色の反対の色（青）で光らせ、暗い縁で囲む */
+#mon.gold .led{box-shadow:inset 0 1px 2px #000,0 0 0 2px #3d2a02,0 1px 0 2px rgba(255,251,226,.6)}
+#mon.gold.on .led{background:radial-gradient(circle at 42% 36%,#fff 0,#8fe6ff 28%,#1aa9ff 70%,#0a78e0 100%);box-shadow:0 0 0 2px #3d2a02,0 0 4px 1px #fff,0 0 12px 3px #1fb4ff}
+/* 虹色のボタンの3段階目（#mon.wall）の、部屋の背景：モニターのうしろ一面を、LED を仕込んだ乳白色のパネルの壁のように光らせる（描くのは app.js の tilesFrame）。
+   粗い canvas にパネルを描いて、ここでごく軽くぼかす（--tb は app.js がパネルの大きさに合わせて決める） */
+#tiles{position:fixed;left:0;top:0;z-index:-1;pointer-events:none;filter:blur(var(--tb,2px)) saturate(1.08) brightness(1.04);opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+#mon.wall~#tiles{opacity:1;visibility:visible;transition:opacity .5s}
+body.solo #tiles{display:none}
+/* タイルの上では、四隅のボタンが色に埋もれるので、薄くしないで出す */
+body:not(.solo) #mon.wall~:is(#dock,#dockL) :is(button,a){opacity:1}
+/* 各コマの1行目は、color-mix を知らないブラウザ用（2行目が読めなければ1行目が使われる） */
+@keyframes rgb-spark{
+  0%,58%,86%,100%{
+    text-shadow:0 0 .04em currentColor,0 0 .16em currentColor;
+    text-shadow:0 0 .04em currentColor,0 0 .22em color-mix(in srgb,currentColor 50%,transparent)}
+  72%{
+    text-shadow:0 0 .03em #fff,0 0 .2em currentColor;
+    text-shadow:0 0 .03em #fff,0 0 .1em currentColor,0 0 .32em color-mix(in srgb,currentColor 70%,transparent)}}
+/* 画面がついたら（.lit）表示面の白飛びを外す。あとから、もう一度白飛びしないように。
+   電源を切るときは、残っている発光をすぐ消す。.on の指定と同じ強さなので、それより後ろに置く */
+.lit:not(.off) .tube,.off :is(#flash,#bloom){animation:none}
+
+/* 回りながら消える演出（app.js の warp）。
+   html.warp：演出の間ずっと付く。部屋の背景を、body の背景から、回せる正方形（body::before）に移す
+   html.warp-spin：モニター（#mon）と背景（body::before と、光るパネルの壁 #tiles）が、ウィンドウのまん中を軸に右回りに、
+                  4秒かけて90度、カクカクと刻みながら回り、明るくなる。四隅のボタン（#dock・#dockL）は回さず、その場に残す。
+                  はじめから表示面の全体が青白く光り（#flash・#bloom）、そこへ青白い光の玉（html::after）がふくらんで、全体を包む
+   html.warp-dark：真っ暗な幕（html::before）が下りる。外すと、幕がゆっくり上がる
+   幕と光は html の疑似要素で、回らない。幕は、演出の間のクリックやタップも受け止める */
+html.warp{background:#07080a}
+/* 回っている間に四隅で背景が切れないよう、部屋の背景を、ウィンドウの対角線より大きい正方形（body::before）に描き直す。
+   グラデーションは body の背景と同じ位置・同じ大きさ（中心は上から30%、半径は幅の70.71%・高さの98.99%）なので、切り替わっても見た目は変わらない。
+   光るパネルの壁（#tiles）は、app.js の tilesFrame が同じ広さまで描き足す。画面のみ表示では、表示面の色で埋める */
+html.warp body{background:none}
+html.warp body::before{content:"";position:fixed;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;z-index:-2;pointer-events:none;
+  background:radial-gradient(ellipse 70.71vw calc(98.99*var(--vh)) at 50% calc(50% - 20*var(--vh)),#2a2d33 0,var(--room) 70%)}
+html.warp body.solo::before{background:var(--glass)}
+/* モニターも、背景の正方形も、パネルの壁も、まん中がウィンドウのまん中にあるので、それぞれを自分のまん中で回せば、ひとかたまりで回って見える */
+/* 回転は、なめらかには回さず、4秒を 80 コマ（1秒に20コマ）に刻んで、コマごとにカクッと進める（step-end）。
+   角度は、ゆっくり動き出して少しずつ速くなる曲線（cubic-bezier(.4,0,.85,.65)）から、コマごとに取ってある。合計90度。
+   明るさ（warp-bright）は、刻まずになめらかに上げる */
+html.warp-spin #mon,html.warp-spin body::before{animation:warp-spin 4s step-end forwards,warp-bright 4s cubic-bezier(.4,0,.85,.65) forwards}
+html.warp-spin #tiles{animation:warp-spin 4s step-end forwards,warp-bright-tiles 4s cubic-bezier(.4,0,.85,.65) forwards}
+@keyframes warp-spin{0%{transform:rotate(0deg)}1.25%{transform:rotate(0.02deg)}2.5%{transform:rotate(0.08deg)}3.75%{transform:rotate(0.17deg)}5%{transform:rotate(0.3deg)}6.25%{transform:rotate(0.46deg)}7.5%{transform:rotate(0.66deg)}8.75%{transform:rotate(0.89deg)}10%{transform:rotate(1.15deg)}11.25%{transform:rotate(1.45deg)}12.5%{transform:rotate(1.77deg)}13.75%{transform:rotate(2.13deg)}15%{transform:rotate(2.52deg)}16.25%{transform:rotate(2.94deg)}17.5%{transform:rotate(3.39deg)}18.75%{transform:rotate(3.87deg)}20%{transform:rotate(4.37deg)}21.25%{transform:rotate(4.91deg)}22.5%{transform:rotate(5.47deg)}23.75%{transform:rotate(6.06deg)}25%{transform:rotate(6.67deg)}26.25%{transform:rotate(7.32deg)}27.5%{transform:rotate(7.99deg)}28.75%{transform:rotate(8.68deg)}30%{transform:rotate(9.4deg)}31.25%{transform:rotate(10.15deg)}32.5%{transform:rotate(10.92deg)}33.75%{transform:rotate(11.72deg)}35%{transform:rotate(12.54deg)}36.25%{transform:rotate(13.38deg)}37.5%{transform:rotate(14.25deg)}38.75%{transform:rotate(15.14deg)}40%{transform:rotate(16.06deg)}41.25%{transform:rotate(17deg)}42.5%{transform:rotate(17.96deg)}43.75%{transform:rotate(18.95deg)}45%{transform:rotate(19.96deg)}46.25%{transform:rotate(20.99deg)}47.5%{transform:rotate(22.04deg)}48.75%{transform:rotate(23.12deg)}50%{transform:rotate(24.22deg)}51.25%{transform:rotate(25.34deg)}52.5%{transform:rotate(26.49deg)}53.75%{transform:rotate(27.65deg)}55%{transform:rotate(28.85deg)}56.25%{transform:rotate(30.06deg)}57.5%{transform:rotate(31.29deg)}58.75%{transform:rotate(32.55deg)}60%{transform:rotate(33.83deg)}61.25%{transform:rotate(35.13deg)}62.5%{transform:rotate(36.46deg)}63.75%{transform:rotate(37.81deg)}65%{transform:rotate(39.18deg)}66.25%{transform:rotate(40.57deg)}67.5%{transform:rotate(41.99deg)}68.75%{transform:rotate(43.43deg)}70%{transform:rotate(44.9deg)}71.25%{transform:rotate(46.39deg)}72.5%{transform:rotate(47.91deg)}73.75%{transform:rotate(49.45deg)}75%{transform:rotate(51.01deg)}76.25%{transform:rotate(52.61deg)}77.5%{transform:rotate(54.23deg)}78.75%{transform:rotate(55.87deg)}80%{transform:rotate(57.55deg)}81.25%{transform:rotate(59.26deg)}82.5%{transform:rotate(60.99deg)}83.75%{transform:rotate(62.76deg)}85%{transform:rotate(64.56deg)}86.25%{transform:rotate(66.4deg)}87.5%{transform:rotate(68.27deg)}88.75%{transform:rotate(70.18deg)}90%{transform:rotate(72.14deg)}91.25%{transform:rotate(74.14deg)}92.5%{transform:rotate(76.19deg)}93.75%{transform:rotate(78.3deg)}95%{transform:rotate(80.47deg)}96.25%{transform:rotate(82.7deg)}97.5%{transform:rotate(85.03deg)}98.75%{transform:rotate(87.45deg)}100%{transform:rotate(90deg)}}
+@keyframes warp-bright{from{filter:brightness(1)}to{filter:brightness(2.8)}}
+/* パネルの壁は、もとのぼかし（#tiles の filter）を保ったまま明るくする */
+@keyframes warp-bright-tiles{from{filter:blur(var(--tb,2px)) saturate(1.08) brightness(1.04)}to{filter:blur(var(--tb,2px)) saturate(1.08) brightness(2.8)}}
+html.warp::before,html.warp::after{content:"";position:fixed}
+html.warp::before{inset:0;z-index:31;background:#000;opacity:0;transition:opacity .8s ease-out}
+html.warp-dark::before{opacity:1;transition:opacity .45s ease-in}
+html.warp::after{left:50%;top:50%;width:100vmax;height:100vmax;margin:-50vmax 0 0 -50vmax;z-index:30;pointer-events:none;opacity:0;transform:scale(.6);
+  background:radial-gradient(circle closest-side,#f4f8ff 0,#e4eeff 12%,#cbdeff 28%,rgba(166,201,255,.95) 46%,rgba(114,169,255,.62) 72%,rgba(86,147,255,0) 100%)}
+html.warp-spin::after{animation:warp-glow 4s linear forwards}
+@keyframes warp-glow{0%{opacity:0;transform:scale(.6)}25%{opacity:.7;transform:scale(.75)}50%{opacity:1;transform:scale(1)}75%{transform:scale(1.7)}90%{transform:scale(2.8)}100%{opacity:1;transform:scale(5.4)}}
+/* 演出が始まった瞬間から、表示面の全体が青白く光っている。起動の発光と同じ面（#flash）と、枠へのにじみ（#bloom）を使う。
+   はじめの0.1秒で点き、そこから強まっていく。光の玉（html::after）は、そのうしろから広がって全体を包む */
+html.warp-spin #mon #flash{animation:warp-screen 4s linear forwards}
+html.warp-spin #mon #bloom{animation:warp-bloom 4s linear forwards}
+@keyframes warp-screen{0%{opacity:0}3%{opacity:.65}60%{opacity:1}100%{opacity:1}}
+@keyframes warp-bloom{0%{opacity:0}3%{opacity:.4}70%{opacity:1}100%{opacity:1}}
+
+/* ---- 6. 画面のみ表示：灰色の枠を消して、黒画面をウィンドウいっぱいに出す ---- */
+body.solo .monitor{width:100vw;height:calc(100*var(--vh));padding:0;border-radius:0;background:var(--glass-gap);box-shadow:none}
+body.solo .front{display:none}
+/* 枠の外へにじむ光は見せない。display で消すと、枠表示に戻したときに発光がはじめから再生されるので、visibility で隠す */
+body.solo #bloom{visibility:hidden}
+body.solo .screen{border-radius:0}
+body.solo .tube{inset:0;border-radius:0}
+body.solo #pic{left:0;top:0;width:100%;height:100%;border-radius:0}
+/* 文字の大きさは、枠があるとき（4:3）と同じ見え方になるよう、映る範囲の幅と高さの小さいほうに合わせる
+   （枠があるとき、映る範囲は 横÷縦 ＝ 1.3521。2.6667 × 1.3521 ＝ 3.61） */
+body.solo #term{font-size:min(2.6667cqw,3.61cqh)}
+body.solo :is(#dock,#dockL){opacity:.35;transition:opacity .2s}
+body.solo :is(#dock,#dockL):is(:hover,:focus-within){opacity:1}
+
+/* ---- 7. 右下のボタン列 ---- */
+#dock button,#panel button{font:14px/1 system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3c434c;background:#1c2128;color:#dfe6ea;cursor:pointer}
+/* ボタンのまわり10pxと、ボタンどうしのすき間も、このボタン列のもの。そこを押しても、画面の起動・一時停止・やり直しにはならない
+   （モニターの外にある要素なので、押しても画面には伝わらない）。余白の分だけ、置く位置を端へ寄せてある */
+#dock{position:fixed;right:6px;bottom:6px;padding:10px;z-index:9;display:flex;gap:8px}
+/* 左下：X でシェア。右下の歯車（設定）と左右対称の位置に置く。まわり10pxを押しても画面に伝わらないのは、右下と同じ */
+#dockL{position:fixed;left:6px;bottom:6px;padding:10px;z-index:9;display:flex}
+/* モニターの中の重なり順（z-index）は、モニターの中だけで決める。
+   これがないと、起動前の画面全体を覆う「電源を入れる」ボタン（#start）が右下のボタン列より手前に来てしまい、
+   画面のみ表示のときに、右下のボタンを押したつもりで起動してしまう */
+.monitor{isolation:isolate}
+#dock button{opacity:.45;transition:opacity .2s}
+#dock button:hover,#dock button:focus-visible{opacity:1}
+/* アイコンだけのボタンは正方形 */
+#dock :is(#mute,#solo,#fs,#edit){width:40px;padding:0;display:grid;place-items:center}
+#dock :is(#mute,#solo,#fs,#edit) svg{display:block}
+/* 隠したボタン（全画面にできないブラウザの全画面ボタン）は、上の display:grid に負けないように消す */
+#dock :is(#mute,#solo,#fs,#edit)[hidden]{display:none}
+/* X でシェア：リンク（a）なので、ボタンと同じ見た目を付ける */
+#xshare{box-sizing:border-box;width:40px;height:40px;display:grid;place-items:center;border-radius:8px;border:1px solid #3c434c;background:#1c2128;color:#dfe6ea;opacity:.45;transition:opacity .2s}
+#xshare:is(:hover,:focus-visible){opacity:1;background:#262c35}
+#xshare:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+#xshare svg{display:block}
+/* 音量：スピーカーのボタンとバーをひとまとめにする */
+#volbox{position:relative;display:flex;align-items:center}
+#volpop{display:flex;align-items:center;gap:10px}
+#vol{--p:60%;-webkit-appearance:none;appearance:none;height:4px;margin:0;border-radius:2px;background:linear-gradient(90deg,#dfe6ea var(--p),#3c434c var(--p));cursor:pointer}
+#vol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#dfe6ea;border:0}
+#vol::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#dfe6ea;border:0}
+#vol:focus-visible{outline:2px solid var(--ph);outline-offset:6px}
+/* マウスのある環境：スピーカーに乗せると、左側にバーが伸びて出る（スピーカーの位置は動かない） */
+@media (hover:hover) and (pointer:fine){
+  /* 高さを持たせて、つまみの丸が上下で切れないようにする */
+  #volpop{width:0;height:40px;overflow:hidden;opacity:0;margin-right:0;transition:width .2s,opacity .2s,margin .2s}
+  #volbox:is(:hover,:focus-within) #volpop{width:112px;opacity:1;margin-right:8px}
+  #vol{width:96px;margin:0 8px;flex:none}
+  #volbox:is(:hover,:focus-within) #mute{opacity:1}
+}
+/* タッチの環境：音量は端末で変えられるので、スピーカーはミュートのオン／オフだけ。バーは出さない */
+@media (hover:none),(pointer:coarse){
+  #dock{gap:10px}
+  #dock button{min-height:44px;opacity:.7}
+  #dock :is(#mute,#solo,#fs,#edit){width:44px}
+  /* 左下の X も、右下のボタンと同じ大きさ・同じ濃さにする（乗せて濃くすることができないので、薄いままだと見えにくい） */
+  #xshare{width:44px;height:44px;opacity:.7}
+  #volpop{display:none}
+  [data-tip]::after{display:none!important}
+}
+#panel button:hover,#dock button:hover{background:#262c35}
+#panel button.pri{background:#4a4a4a;border-color:#777}
+:is(#dock button,#panel button):focus-visible,.ed:focus-within{outline:2px solid var(--ph);outline-offset:2px}
+
+/* ---- 8. 編集パネル ---- */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);z-index:10;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding:16px;background:#101317;color:#dfe6ea;font:14px/1.6 system-ui,sans-serif;box-shadow:-10px 0 30px rgba(0,0,0,.5)}
+#panel[hidden]{display:none}
+#panel:focus{outline:none}
+/* コピーなどの結果は、ボタンの文字を変えずに画面の下に少しだけ出す */
+#toast{position:fixed;right:16px;bottom:16px;width:min(428px,calc(100vw - 32px));box-sizing:border-box;z-index:11;padding:10px 12px;border-radius:8px;background:#2a3038;color:#fff;font-size:13px;text-align:center;pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+#toast.show{opacity:1;transform:none}
+#panel h2{margin:0;font-size:17px}
+#panel p{margin:0;color:#9aa6b0;font-size:13px}
+/* 編集欄：透明な textarea の下に、色分けした同じ文字（#hl）を重ねて見せる。
+   文字の位置がずれないよう、両方とも同じフォント・余白・折り返しにする。
+   高さは固定（下の「操作方法」「編集方法」を開いても縮めず、パネルをスクロールさせる） */
+.ed{flex:none;height:max(280px,calc(100*var(--vh) - 194px));position:relative;border-radius:8px;border:1px solid #3c434c;background:#070707}
+#src,#hl{position:absolute;inset:0;margin:0;padding:10px;border:0;border-radius:8px;font:15px/1.6 "DotGothic16","MS Gothic",monospace;letter-spacing:0;tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;scrollbar-gutter:stable}
+#src{width:100%;height:100%;resize:none;background:transparent;color:transparent;caret-color:#fff;overflow-y:auto}
+#src::selection{background:rgba(160,190,255,.35);color:transparent}
+/* 色分け（背景 #070707 に対してどれもコントラスト比 9 以上。色覚の違いでも見分けやすい白・青・橙を使い、
+   コメントは斜体にして色だけに頼らない） */
+#hl{overflow:hidden;pointer-events:none;color:#6cc0f0}
+#hl .t{color:#f4f4f2}
+#hl .k{color:#6cc0f0}
+#hl .td{color:var(--ph-dim)}
+#hl .c{color:#e8a95a;font-style:oblique}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+/* アイコンだけのボタン（パネル内） */
+#panel button.ico{width:40px;padding:0;display:grid;place-items:center}
+#panel button.ico svg{display:block}
+#panel .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#panel .head #close{border-color:transparent;background:transparent}
+#panel .head #close:hover{background:#262c35}
+
+/* ---- 9. ボタンの名前：マウスを乗せると、ボタンの上にすぐ出す ---- */
+/* 右上の×は、名前を下・右寄せに出す（上や右にはみ出さないように） */
+#panel .head [data-tip]:is(:hover,:focus-visible)::after{bottom:auto;top:calc(100% + 6px);left:auto;right:0;transform:none}
+[data-tip]{position:relative}
+[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 8px;border-radius:6px;background:#000;border:1px solid #3c434c;color:#fff;font:12px/1.2 system-ui,sans-serif;pointer-events:none;z-index:30}
+#panel .row button:first-child[data-tip]::after{left:0;transform:none}
+#dock [data-tip]:is(:hover,:focus-visible)::after{left:auto;right:0;transform:none}
+#dockL [data-tip]:is(:hover,:focus-visible)::after{left:0;transform:none}
+
+/* 編集パネルの説明（操作方法・編集方法） */
+#panel details{font-size:13px;color:#b8c3cc}
+#panel summary{cursor:pointer}
+#panel dl{margin:6px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+#panel dt{color:#fff;white-space:nowrap}
+#panel dd{margin:0}
+/* 説明の中に出す、ボタンと同じ絵。小さなボタンの形にして、どのボタンのことか見てわかるようにする。
+   絵は文字と同じ大きさ（1em）、枠はキーの表示（kbd）と同じ高さ。上下は、枠のまん中が文字のまん中に来るようにそろえる（vertical-align） */
+.hi{box-sizing:border-box;display:inline-grid;place-items:center;width:1.33em;height:1.33em;margin:0 1px;vertical-align:-.09em;border:1px solid #3c434c;border-radius:4px;background:#1c2128;color:#dfe6ea}
+.hi svg{display:block;width:1em;height:1em}
+#panel kbd{font:12px/1 ui-monospace,monospace;padding:2px 5px;border:1px solid #3c434c;border-radius:4px;background:#1c2128}
+#panel code{background:#1c2128;padding:0 4px;border-radius:4px}
+#panel ul{margin:6px 0 0;padding-left:1.2em}
+#panel h3{margin:12px 0 0;font-size:13px;color:#fff;font-weight:600}
+#panel .fmt-note{margin:6px 0 0}
+@media(max-width:600px){#src,#hl{font-size:16px}}
+
+/* ---- 10. 画面の向き・動きを減らす設定 ---- */
+/* 横長の画面：モニターの下に余白がないので、アイコンはモニターの右横に縦に並べる（X のアイコンは左横）。
+   モニターは左右にアイコンの分だけ余白を空けて小さくする */
+@media (orientation:landscape){
+  .monitor{--w:min(calc(100vw - 144px),calc(98*var(--vh)/var(--h)))}
+  #dock{flex-direction:column;align-items:flex-end}
+  #dock [data-tip]:is(:hover,:focus-visible)::after{bottom:auto;top:50%;left:auto;right:calc(100% + 8px);transform:translateY(-50%)}
+  #dockL [data-tip]:is(:hover,:focus-visible)::after{bottom:auto;top:50%;left:calc(100% + 8px);transform:translateY(-50%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .on #term,.cur{animation:none}
+  .on:not(.off) #flash{animation:flash .3s ease-out forwards}
+  .on:not(.off) #bloom{animation:bloom .3s ease-out forwards}
+  .off .tube,.off #offglow,.off #offdot{animation-duration:.15s}
+  /* 虹色は並べるだけにして、流さない（止めても、文字ごとに違う色のまま） */
+  #mon.rgb .ch{animation-play-state:paused}
+  #mon.rgb .cur:is(*,.solid,.paused){animation:rgb-ch 1.28s linear infinite paused;animation-delay:calc(var(--i,0)*-80ms)}
+  .on:not(.off) .tube{animation:none}
+}
